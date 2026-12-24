@@ -160,7 +160,15 @@ void runInstruction() {
   
 
   int memAdd = instArr[1];
-  pushData(instArr[0], memory[instArr[2]], memory[instArr[3]]); // push the data to the hardware
+  int op1 = memory[instArr[2]];
+  int op2;
+  if (instArr[0] & 8) { // if opcode is 1XXX
+    op2 = instArr[3];
+  } else {
+    op2 = memory[instArr[3]];
+  }
+
+  pushData(instArr[0], op1, op2); // push the data to the hardware
 
   delay(5); // jic may weird propagation delay sa circuit or something
 
