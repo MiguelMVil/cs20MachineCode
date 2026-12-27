@@ -176,7 +176,7 @@ void runInstruction() {
 
   memory[memAdd] = ans; // store the new thing in memory
 
-  curr_pointer = (curr_pointer + 1) % 8;
+  curr_pointer = (curr_pointer + 1) % 16;
 
   printState();
 }
