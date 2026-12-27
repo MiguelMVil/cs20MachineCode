@@ -47,7 +47,7 @@ int EXECUTE = 2; // button
 
 // run stuff
 int curr_pointer = 0;
-bool pending_run = false;
+volatile bool pending_run = false;
 
 
 void setup() {
@@ -183,7 +183,13 @@ void runInstruction() {
 
 void loop() {
   if (pending_run) {
+    delay(25);
+    if (digitalRead(EXECUTE) == HIGH) { // if legit na press
+        runInstruction();
+
+        while (digitalRead(EXECUTE) == HIGH) {} // dito lang siya until marelease
+        delay(25); 
+    }
     pending_run = false;
-    runInstruction();
   }
 }
