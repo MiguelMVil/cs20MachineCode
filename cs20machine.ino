@@ -1,42 +1,43 @@
 // storage of data
 int memory[16] = {
-    0b0001,
-    0b1111, 
-    0b0000,
-    0b0000,
-    0b0000,
-    0b0000,
-    0b0000,
-    0b0000,
-    0b0000,
-    0b0000,
-    0b0000,
-    0b0000,
-    0b0000,
-    0b0000,
-    0b0000,
-    0b0000,
+    0b0000, // [0]  0000 | inst[15]: 0101
+    0b0001, // [1]  0001 | unchanged
+    0b0101, // [2]  0010 | unchanged
+    0b1010, // [3]  0011 | unchanged
+    0b0111, // [4]  0100 | unchanged
+    0b1001, // [5]  0101 | unchanged
+    0b1111, // [6]  0110 | unchanged
+    0b0011, // [7]  0111 | unchanged
+    0b0000, // [8]  1000 | inst[0]: 1010, inst[1]: 1010 (NOP)
+    0b0000, // [9]  1001 | inst[2]: 1011
+    0b0000, // [10] 1010 | inst[3]: 1111, inst[4]: 0010
+    0b0000, // [11] 1011 | inst[5]: 1000, inst[6]: 1000 (NOP)
+    0b0000, // [12] 1100 | inst[7]: 1110
+    0b0000, // [13] 1101 | inst[8]: 1111, inst[14]: 1111 (UNDEF)
+    0b0000, // [14] 1110 | inst[9]: 1101, inst[10]: 1001
+    0b0000, // [15] 1111 | inst[11]: 1000, inst[12]: 1101, inst[13]: 1101 (UNDEF)
 };
 
 // opcode + destination, op1, op2
+// OPERAND A ||| OPERAND B ||| OPCODE ||| ANSWER
 
 unsigned int instructions[16] = {
-    0b0001000000000001,
-    0b0101000000000000,
-    0b0000000000000000,
-    0b0000000000000000,
-    0b0000000000000000,
-    0b0000000000000000,
-    0b0000000000000000,
-    0b0000000000000000,
-    0b0000000000000000,
-    0b0000000000000000,
-    0b0000000000000000,
-    0b0000000000000000,
-    0b0000000000000000,
-    0b0000000000000000,
-    0b0000000000000000,
-    0b0000000000000000,
+    0b0001100000010010, // 0001 ||| 0101 ||| 0001 ||| 1010
+    0b0000100000100011, // 0101 ||| 1010 ||| 0000 ||| 1010
+    0b1100100110000001, // 1010 ||| 0001 ||| 1100 ||| 1011
+    0b0010101000101001, // 0101 ||| 1011 ||| 0010 ||| 1111
+    0b1011101000110110, // 1010 ||| 0110 ||| 1011 ||| 0010
+    0b0100101101000001, // 0111 ||| 0001 ||| 0100 ||| 1000
+    0b1000101101001111, // 0111 ||| 1111 ||| 1000 ||| 1000
+    0b0101110001001010, // 0000 ||| 0010 ||| 0101 ||| 1110
+    0b1101110101100001, // 0000 ||| 0001 ||| 1101 ||| 1111
+    0b0110111000000111, // 0000 ||| 1101 ||| 0110 ||| 1101
+    0b1110111011100100, // 1101 ||| 1100 ||| 1110 ||| 1001
+    0b0011111110111100, // 1000 ||| 1110 ||| 0011 ||| 1000
+    0b1010111111110101, // 1000 ||| 0101 ||| 1010 ||| 1101
+    0b0111111100100011, // 0101 ||| 1010 ||| 0111 ||| 1101
+    0b1111110100010101, // 0001 ||| 0101 ||| 1111 ||| 1111
+    0b1001000001111010, // 0011 ||| 1010 ||| 1001 ||| 0101
 };
 
 // 'input' pins
@@ -139,18 +140,72 @@ int readOutput() {
   return ret;
 }
 
-void printState() {
-  Serial.flush();
-  int len_mem = 16;
-
-  Serial.println("-- Memory State --");
-  for (int i=0; i<len_mem; i++){
-    Serial.print("Address ");
-    Serial.print(i);
-    Serial.print(": ");
-    Serial.println(memory[i], BIN);
+// print helper
+void printBits(unsigned int val, int bits) {
+  for (int b = bits - 1; b >= 0; b--) {
+    Serial.print((val >> b) & 1);
   }
+}
 
+void printMemoryState(int pc, unsigned int instruction, int memory[]) {
+  static const char* opNames[8] = {
+    "NOP", "NOT", "OR", "AND", "ADD", "NEG", "SUB", "UNDEF"
+  };
+
+  int opcode = (instruction >> 12) & 0xF;
+  int dest = (instruction >> 8) & 0xF;
+  int op1 = (instruction >> 4) & 0xF;
+  int op2 =  instruction & 0xF;
+
+  int baseOp = opcode & 0b0111;
+  bool isImm = (opcode & 0b1000) != 0;
+  bool writesMem = (baseOp != 0 && baseOp != 7);
+
+  // Clear terminal screen and move cursor to top-left (row 1, col 1)
+  Serial.print("\033[2J\033[H");
+
+  // header info for curr instruction
+  Serial.println("==========================================");
+  Serial.print("INSTR [");
+  Serial.print(pc);
+  Serial.print("]: ");
+  printBits(opcode, 4); Serial.print(" ");
+  printBits(dest, 4);   Serial.print(" ");
+  printBits(op1, 4);    Serial.print(" ");
+  printBits(op2, 4);    Serial.println();
+
+  Serial.print("Decoded  : ");
+  Serial.print(opNames[baseOp]);
+  Serial.print(isImm ? " (imm)" : " (mem)");
+  Serial.print(" | Dest: ");
+  printBits(dest, 4);
+  Serial.print(" [");
+  Serial.print(dest);
+  Serial.println("]");
+  Serial.println("==========================================");
+
+  // Memory dump
+  Serial.println("Addr  Idx   Data");
+  Serial.println("------------------");
+  for (int i = 0; i < 16; i++) {
+    printBits(i, 4);
+    Serial.print(i < 10 ? "  [ " : "  [");
+    Serial.print(i);
+    Serial.print("]  ");
+    printBits(memory[i] & 0xF, 4);
+
+    if (i == dest) {
+      if (writesMem) {
+        Serial.print("  <-- WRITTEN");
+      } else {
+        Serial.print("  <-- NO WRITE (");
+        Serial.print(opNames[baseOp]);
+        Serial.print(")");
+      }
+    }
+    Serial.println();
+  }
+  Serial.println("==========================================");
 }
 
 void runInstruction() {
@@ -176,10 +231,11 @@ void runInstruction() {
 
   memory[memAdd] = ans; // store the new thing in memory
 
-  curr_pointer = (curr_pointer + 1) % 16;
+  printMemoryState(curr_pointer, instruction, memory);
 
-  printState();
+  curr_pointer = (curr_pointer + 1) % 16;
 }
+
 
 void loop() {
   if (pending_run) {
